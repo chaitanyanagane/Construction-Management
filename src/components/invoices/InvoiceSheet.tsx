@@ -1,3 +1,4 @@
+import { invoiceName, invoiceTitle } from "@/lib/pdf/preview";
 import type { InvoiceDetailDTO } from "@/server/actions/invoices";
 import { CompanyLogo } from "./CompanyLogo";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -9,7 +10,7 @@ export function InvoiceSheet({ invoice }: { invoice: InvoiceDetailDTO }) {
       <div className="flex flex-col sm:flex-row justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <CompanyLogo src={invoice.organization.logoUrl} />
-          <h2 className="text-lg font-extrabold text-slate-900">{invoice.organization.name}</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">{invoiceName(invoice.organization.name)}</h2>
           <p className="text-slate-600 mt-1">{invoice.organization.address}</p>
           <p className="text-slate-600">
             GSTIN: <span className="font-mono font-bold">{invoice.supplierGstinSnapshot || "N/A"}</span>
@@ -20,7 +21,7 @@ export function InvoiceSheet({ invoice }: { invoice: InvoiceDetailDTO }) {
             <InvoiceHeading invoice={invoice} />
           </div>
           <div className="font-bold uppercase tracking-wider text-blue-700">
-            {invoice.invoiceType === "TAX_INVOICE" ? "Tax Invoice" : "Non-GST Bill"}
+            {invoiceTitle(invoice.invoiceType)}
           </div>
           <div className="font-bold text-slate-900">Bill To: {invoice.customerName}</div>
           <div className="text-slate-600">{invoice.customerAddress}</div>

@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/permissions";
 import React from "react";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/layout/AppShell";
@@ -17,18 +18,12 @@ export default async function VehiclesPage() {
   const result = await listVehiclesAction();
 
   return (
-    <AppShell
-      orgName={session.orgName}
-      userName={session.name}
-      userRole={session.role}
-    >
-      {!result.ok && (
-        <DatabaseNotice
-          isDbDisconnected={result.isDbDisconnected}
-          error={result.error}
-        />
-      )}
-      <VehiclesClient initialVehicles={result.ok ? result.data : []} />
+    <AppShell orgName={session.orgName} userName={session.name} userRole={session.role}>
+      {!result.ok && <DatabaseNotice isDbDisconnected={result.isDbDisconnected} error={result.error} />}
+      <VehiclesClient
+        canManage={hasPermission(session.role, "vehicles:update")}
+        initialVehicles={result.ok ? result.data : []}
+      />
     </AppShell>
   );
 }

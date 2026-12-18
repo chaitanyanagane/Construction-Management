@@ -16,7 +16,7 @@ export function CrusherBanner({
   location = "Crushing Unit 1 • Maharashtra, India",
 }: CrusherBannerProps) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-[#1e293b] to-slate-900 p-5 sm:p-7 text-white shadow-md border border-slate-800 print:hidden">
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-950 via-teal-900 to-cyan-900 p-5 sm:p-7 text-white shadow-md border border-slate-800 print:hidden">
       {/* Subtle aggregate texture overlay */}
       <div className="absolute inset-0 opacity-10 pointer-events-none bg-[radial-gradient(#94a3b8_1px,transparent_1px)] [background-size:16px_16px]" />
 
@@ -38,7 +38,7 @@ export function CrusherBanner({
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-blue-300 border border-blue-400/30 uppercase">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-teal-100 border border-teal-400/30 uppercase">
               <Mountain className="h-3 w-3" />
               Heavy Aggregate Operations
             </span>

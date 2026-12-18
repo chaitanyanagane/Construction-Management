@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/permissions";
 import React from "react";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/layout/AppShell";
@@ -17,18 +18,13 @@ export default async function MaterialsPage() {
   const result = await listMaterialsAction();
 
   return (
-    <AppShell
-      orgName={session.orgName}
-      userName={session.name}
-      userRole={session.role}
-    >
-      {!result.ok && (
-        <DatabaseNotice
-          isDbDisconnected={result.isDbDisconnected}
-          error={result.error}
-        />
-      )}
-      <MaterialsClient initialMaterials={result.ok ? result.data : []} />
+    <AppShell orgName={session.orgName} userName={session.name} userRole={session.role}>
+      {!result.ok && <DatabaseNotice isDbDisconnected={result.isDbDisconnected} error={result.error} />}
+      <MaterialsClient
+        canManage={hasPermission(session.role, "materials:update")}
+        owner={session.role === "OWNER"}
+        initialMaterials={result.ok ? result.data : []}
+      />
     </AppShell>
   );
 }

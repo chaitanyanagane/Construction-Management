@@ -55,7 +55,8 @@ export async function listRatesOverviewAction(): Promise<ActionResult<RatesOverv
 
     return actionOk({
       activeRates: mapped.filter(
-        (r) =>
+        (r, index) =>
+          rates[index].material.isActive &&
           Date.parse(r.effectiveFrom) <= Date.now() &&
           (!r.effectiveTo || Date.parse(r.effectiveTo) > Date.now()),
       ),

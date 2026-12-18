@@ -24,9 +24,7 @@ export interface DieselSummaryMetrics {
  * - FUEL_PURCHASE increases bulk tank stock & purchase spend
  * - FUEL_ISSUED_VEHICLE + FUEL_ISSUED_PLANT represent operational fuel consumption
  */
-export function summarizeDieselEntries(
-  entries: DieselEntryLike[]
-): DieselSummaryMetrics {
+export function summarizeDieselEntries(entries: DieselEntryLike[]): DieselSummaryMetrics {
   let purchasedLitres = 0;
   let purchaseSpend = 0;
   let vehicleConsumedLitres = 0;
@@ -46,9 +44,7 @@ export function summarizeDieselEntries(
     }
   }
 
-  const consumedLitres = roundCurrency(
-    vehicleConsumedLitres + plantConsumedLitres
-  );
+  const consumedLitres = roundCurrency(vehicleConsumedLitres + plantConsumedLitres);
 
   return {
     purchasedLitres: roundCurrency(purchasedLitres),
@@ -77,7 +73,7 @@ export interface RecordDieselEntryInput {
 export async function recordDieselEntryTransactional(
   db: PrismaClient,
   actor: ServiceActor,
-  input: RecordDieselEntryInput
+  input: RecordDieselEntryInput,
 ): Promise<{ id: string; totalCost: number }> {
   assertPermission(actor.role, "diesel:create");
 
@@ -92,6 +88,7 @@ export async function recordDieselEntryTransactional(
       const vehicle = await tx.vehicle.findFirst({
         where: {
           id: input.vehicleId,
+          isActive: true,
           organizationId: actor.organizationId,
         },
       });

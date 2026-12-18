@@ -6,12 +6,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { vehicleSchema } from "@/lib/validation/schemas";
 import { logAuditEvent } from "@/lib/audit";
 import { decimalToNumber } from "@/server/services/types";
-import {
-  actionErr,
-  actionOk,
-  handleActionError,
-  type ActionResult,
-} from "./actionResult";
+import { actionErr, actionOk, handleActionError, type ActionResult } from "./actionResult";
 
 export interface VehicleDTO {
   id: string;
@@ -48,15 +43,9 @@ export async function listVehiclesAction(): Promise<ActionResult<VehicleDTO[]>> 
         vehicleType: v.vehicleType,
         ownerOrDriver: v.ownerOrDriver,
         isActive: v.isActive,
-        totalFuelLitres: v.dieselEntries.reduce(
-          (sum, d) => sum + decimalToNumber(d.litres),
-          0
-        ),
-        totalFuelCost: v.dieselEntries.reduce(
-          (sum, d) => sum + decimalToNumber(d.totalCost),
-          0
-        ),
-      }))
+        totalFuelLitres: v.dieselEntries.reduce((sum, d) => sum + decimalToNumber(d.litres), 0),
+        totalFuelCost: v.dieselEntries.reduce((sum, d) => sum + decimalToNumber(d.totalCost), 0),
+      })),
     );
   } catch (error) {
     return handleActionError(error);
@@ -66,9 +55,7 @@ export async function listVehiclesAction(): Promise<ActionResult<VehicleDTO[]>> 
 /**
  * Registers a plant or tipper vehicle inside the organization.
  */
-export async function createVehicleAction(
-  input: unknown
-): Promise<ActionResult<VehicleDTO>> {
+export async function createVehicleAction(input: unknown): Promise<ActionResult<VehicleDTO>> {
   try {
     const session = await requirePermission("vehicles:create");
     const parsed = vehicleSchema.safeParse(input);
@@ -121,5 +108,45 @@ export async function createVehicleAction(
     });
   } catch (error) {
     return handleActionError(error);
+  }
+}
+
+/** Preserve dispatch and diesel references when removing a fleet record. */
+export async function changeVehicle(
+  id: string,
+  input: unknown,
+): Promise<
+  ActionResult<Pick<VehicleDTO, "registrationNumber" | "vehicleType" | "ownerOrDriver" | "isActive">>
+> {
+  try {
+    const { organizationId, id: userId } = await requirePermission("vehicles:update");
+    const parsed = vehicleSchema.safeParse(input);
+    if (!parsed.success && input !== "remove" && input !== "restore")
+      return actionErr(parsed.error.issues[0].message);
+    const data = parsed.success ? parsed.data : { isActive: input === "restore" };
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.vehicle.update({
+        where: { id, organizationId },
+        data,
+        select: { registrationNumber: true, vehicleType: true, ownerOrDriver: true, isActive: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          userId,
+          entityType: "Vehicle",
+          entityId: id,
+          action: parsed.success ? "VEHICLE_UPDATED" : row.isActive ? "VEHICLE_RESTORED" : "VEHICLE_REMOVED",
+          metadata: JSON.stringify(data),
+        },
+      });
+      return row;
+    });
+    for (const path of ["/vehicles", "/diesel", "/dispatch"]) revalidatePath(path);
+    return actionOk(updated);
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2002")
+      return actionErr("This registration already exists. Check removed vehicles too.");
+    return handleActionError(e);
   }
 }

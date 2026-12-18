@@ -26,7 +26,7 @@ export default async function RatesPage() {
         timezone={session.timezone}
         initialActiveRates={ratesRes.ok ? ratesRes.data.activeRates : []}
         initialHistory={ratesRes.ok ? ratesRes.data.history : []}
-        materials={materialsRes.ok ? materialsRes.data : []}
+        materials={materialsRes.ok ? materialsRes.data.filter((m) => m.isActive) : []}
       />
     </AppShell>
   );

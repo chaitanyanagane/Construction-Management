@@ -6,6 +6,7 @@ const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/setup", "/api/health"];
 const PROTECTED_PAGE_PREFIXES = [
   "/account",
   "/dashboard",
+  "/production",
   "/dispatch",
   "/tank",
   "/closing",
@@ -73,6 +74,7 @@ export const config = {
   matcher: [
     "/account/:path*",
     "/dashboard/:path*",
+    "/production/:path*",
     "/dispatch/:path*",
     "/tank/:path*",
     "/closing/:path*",

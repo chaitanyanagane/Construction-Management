@@ -94,3 +94,12 @@ pg_dump -U postgres -d stone_crusher_db -F c -b -v -f stone_crusher_backup.dump
 ```bash
 pg_restore -U postgres -d stone_crusher_db -v -c stone_crusher_backup.dump
 ```
+
+## Plant rollout and daily use
+
+1. Back up the target database. Deploy the stock and challan migration with the application using the existing Vercel build. Existing trips keep their registrations and have no quoted rate or vehicle source until new trips are entered.
+2. As owner, open **Materials → Salunkhe price list**. Check the prices per Brass before choosing **Apply price list**. Applying again revises matching active rates to the displayed prices. Disabled products remain disabled. Add prices for Plaster Sand and 20 mm VSI with **Edit** when agreed.
+3. Open **Production & stock**. Opening stock means the quantity before all activity recorded in the ERP. If historical invoices already exist and only today's physical count is known, record an adjustment equal to the physical count minus the displayed balance. For example, if the screen shows −3 Brass and the yard contains 17 Brass, enter +20 Brass and note the count. Do this once per material. Record new manufacturing as Production.
+4. Choose a registered vehicle and its source on each trip. Enter a quoted unit rate or leave it blank to use the billing rate. Use **Bill this delivery** to link the invoice. Creating an unrelated invoice for the same trip counts two separate outflows.
+5. Remaining stock includes unbilled loads that have left the yard. Cancellation of a bill does not return a delivered load to stock. Record confirmed physical returns as adjustments with a reason. Investigate negative balances.
+6. **Reports** filters sales and expenses by the selected calendar day, month or year. Customer balances are current for invoices dated in that period. Use **Disabled** in Materials or **Show removed vehicles** in Vehicles to restore records.

@@ -36,6 +36,7 @@ interface SidebarProps {
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Materials", href: "/materials", icon: Boxes },
+  { label: "Production & stock", href: "/production", icon: Boxes },
   { label: "Rates", href: "/rates", icon: PercentSquare },
   { label: "Invoices", href: "/invoices", icon: Receipt },
   { label: "Customers", href: "/customers", icon: Users },
@@ -115,7 +116,7 @@ export function Sidebar({ userRole, isOpen, onClose, orgName = "SALUNKHE CRUSHER
           isOpen ? "translate-x-0" : "invisible lg:visible -translate-x-full",
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4 gap-2">
+        <div className="flex h-16 items-center justify-between border-b border-teal-800 bg-teal-950 px-4 gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 font-bold text-white shadow-md shadow-blue-500/20">
               <Boxes className="h-5 w-5" />

@@ -118,6 +118,8 @@ export async function dispatchLoad(_: unknown, form: FormData) {
         day,
         materialId: uuid,
         vehicleId: uuid,
+        vehicleSource: z.enum(["Self", "Customer"]),
+        rate: z.union([z.literal("").transform(() => null), positive]).optional(),
         customerId: uuid,
         quantity: positive,
         destination: text,
@@ -134,7 +136,8 @@ export async function dispatchLoad(_: unknown, form: FormData) {
       prisma.material.findFirst({ where: { ...active, id: data.materialId } }),
       prisma.vehicle.findFirst({ where: { ...active, id: data.vehicleId } }),
     ]);
-    if (!customer || !material || !vehicle) return { error: "Select an active vehicle, customer and material." };
+    if (!customer || !material || !vehicle)
+      return { error: "Select an active vehicle, customer and material." };
     id = await prisma.$transaction(async (tx) => {
       const existing = await tx.dispatchTrip.findFirst({ where: { organizationId, id: key } });
       if (existing) return existing.id;
@@ -184,7 +187,13 @@ export async function finishTrip(_: unknown, form: FormData) {
       });
       if (result.count)
         await tx.auditLog.create({
-          data: { organizationId, userId, action: status.toUpperCase(), entityType: "DispatchTrip", entityId: id },
+          data: {
+            organizationId,
+            userId,
+            action: status.toUpperCase(),
+            entityType: "DispatchTrip",
+            entityId: id,
+          },
         });
       return result.count;
     });

@@ -1,4 +1,5 @@
 "use client";
+import { CatalogImport } from "./CatalogImport";
 import React from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
@@ -39,10 +40,13 @@ export function MaterialsClient(props: MaterialsClientProps) {
   } = useMaterials(props);
   return (
     <div className="space-y-6">
+      {props.owner && <CatalogImport />}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Crusher Materials &amp; Aggregates</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              Crusher Materials &amp; Aggregates
+            </h1>
             <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-800">
               {materials.length} Products
             </span>
@@ -52,14 +56,16 @@ export function MaterialsClient(props: MaterialsClientProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openAdd}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Material Product</span>
-        </button>
+        {props.canManage && (
+          <button
+            type="button"
+            onClick={openAdd}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Material Product</span>
+          </button>
+        )}
       </div>
 
       {error && (
@@ -112,7 +118,7 @@ export function MaterialsClient(props: MaterialsClientProps) {
                 <th className="py-3 px-4 text-right">Current Rate</th>
                 <th className="py-3 px-4 text-right">GST %</th>
                 <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                {props.canManage && <th className="py-3 px-4 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -129,7 +135,7 @@ export function MaterialsClient(props: MaterialsClientProps) {
                     <td className="py-3 px-4 font-semibold text-slate-900">{m.name}</td>
                     <td className="py-3 px-4 text-slate-600">{m.unit}</td>
                     <td className="py-3 px-4 text-right font-bold text-slate-900">
-                      {formatCurrency(m.currentRate)}
+                      {m.currentRate ? formatCurrency(m.currentRate) : "Unpriced"}
                     </td>
                     <td className="py-3 px-4 text-right text-slate-600">{m.defaultTaxRate}%</td>
                     <td className="py-3 px-4 text-center">
@@ -143,39 +149,62 @@ export function MaterialsClient(props: MaterialsClientProps) {
                         {m.isActive ? "ACTIVE" : "DISABLED"}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-3">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(m)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-blue-700"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleStatus(m.id)}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-800"
-                      >
-                        {m.isActive ? "Deactivate" : "Enable"}
-                      </button>
-                    </td>
+                    {props.canManage && (
+                      <td className="py-3 px-4 text-right space-x-3">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(m)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-blue-700"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              !m.isActive ||
+                              confirm(
+                                "Remove from active materials? History is retained. Restore from Disabled.",
+                              )
+                            )
+                              void toggleStatus(m.id);
+                          }}
+                          className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+                        >
+                          {m.isActive ? (props.owner ? "Delete" : "Deactivate") : "Enable"}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
-        <PaginationControls page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setPage} />
+        <PaginationControls
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
       </div>
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleSave} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+          <form
+            onSubmit={handleSave}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+          >
             <h2 className="text-sm font-bold text-slate-900">
               {editingId ? "Edit Material Product" : "Add New Aggregate Material"}
             </h2>
 
+            {error && (
+              <p role="alert" className="text-sm text-rose-700">
+                {error}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="col-span-2">
                 <label className="block font-semibold text-slate-700 mb-1">Material Name</label>
@@ -212,21 +241,21 @@ export function MaterialsClient(props: MaterialsClientProps) {
                   <option value="Tractor">Tractor</option>
                 </select>
               </div>
-              {!editingId && (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Initial Rate (₹)</label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    step="0.01"
-                    value={rate || ""}
-                    onChange={(e) => setRate(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
-                  />
-                </div>
-              )}
-              <div className={editingId ? "col-span-2" : ""}>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  {editingId ? "Selling" : "Initial"} Rate (₹)
+                </label>
+                <input
+                  type="number"
+                  required={!editingId || !!materials.find((m) => m.id === editingId)?.currentRate}
+                  min={0.01}
+                  step="0.01"
+                  value={rate || ""}
+                  onChange={(e) => setRate(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                />
+              </div>
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Default GST %</label>
                 <input
                   type="number"

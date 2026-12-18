@@ -48,7 +48,7 @@ export function Header({
   return (
     <header
       ref={containerRef}
-      className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm shadow-xs lg:px-8 print:hidden"
+      className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-teal-200 bg-teal-50/95 px-4 backdrop-blur-sm shadow-xs lg:px-8 print:hidden"
     >
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -64,7 +64,7 @@ export function Header({
         </button>
 
         <div className="flex flex-col min-w-0">
-          <span className="text-sm font-bold tracking-tight text-slate-900 md:text-base truncate">
+          <span className="text-sm font-bold tracking-tight text-teal-950 md:text-base truncate">
             {orgName}
           </span>
           <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-500 min-w-0">
@@ -130,7 +130,13 @@ export function Header({
                 </div>
               </div>
               <div className="p-1.5 space-y-0.5">
-                <Link href="/account" onClick={() => setShowUserMenu(false)} className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">Account security</Link>
+                <Link
+                  href="/account"
+                  onClick={() => setShowUserMenu(false)}
+                  className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  Account security
+                </Link>
                 {canVisit(userRole, "/settings") && (
                   <Link
                     href="/settings"

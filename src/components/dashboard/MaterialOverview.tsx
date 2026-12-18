@@ -66,10 +66,7 @@ export function MaterialOverview({ materials }: MaterialOverviewProps) {
           </h3>
         </div>
         <div className="flex items-center gap-3">
-          <Link
-            href="/rates"
-            className="text-xs font-semibold text-slate-600 hover:text-blue-700"
-          >
+          <Link href="/rates" className="text-xs font-semibold text-slate-600 hover:text-blue-700">
             Rates
           </Link>
           <Link
@@ -92,21 +89,15 @@ export function MaterialOverview({ materials }: MaterialOverviewProps) {
             <AggregateThumbnail code={item.code} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase font-mono">
-                  {item.code}
-                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase font-mono">{item.code}</span>
                 <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                   {item.unit}
                 </span>
               </div>
-              <div className="mt-0.5 text-xs font-bold text-slate-900 break-words">
-                {item.name}
-              </div>
+              <div className="mt-0.5 text-xs font-bold text-slate-900 break-words">{item.name}</div>
               <div className="mt-1.5 text-sm font-extrabold text-blue-700">
-                {formatCurrency(item.currentRate)}{" "}
-                <span className="text-[10px] font-normal text-slate-500">
-                  /{item.unit}
-                </span>
+                {item.currentRate ? formatCurrency(item.currentRate) : "Unpriced"}{" "}
+                <span className="text-[10px] font-normal text-slate-500">/{item.unit}</span>
               </div>
             </div>
           </Link>

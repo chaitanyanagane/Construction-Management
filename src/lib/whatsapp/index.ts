@@ -36,7 +36,7 @@ export function generateInvoiceWhatsAppUrl(params: {
   if (!validPhone) return null;
 
   const previewText = `*${params.businessName.toUpperCase()}*
-Tax Invoice Generated
+Invoice Generated
 ---------------------------------
 Invoice No: *#${params.invoiceNumber}*
 Customer: *${params.customerName}*

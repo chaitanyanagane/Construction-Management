@@ -3,19 +3,17 @@
 import React, { useState } from "react";
 import { Plus, Search, Truck } from "lucide-react";
 import { formatCurrency, formatNumber } from "@/lib/utils";
-import {
-  createVehicleAction,
-  type VehicleDTO,
-} from "@/server/actions/vehicles";
+import { changeVehicle, createVehicleAction, type VehicleDTO } from "@/server/actions/vehicles";
 
 interface VehiclesClientProps {
+  canManage: boolean;
   initialVehicles: VehicleDTO[];
 }
 
 /**
  * Plant machinery & fleet directory backed by PostgreSQL Server Actions.
  */
-export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
+export function VehiclesClient({ initialVehicles, canManage }: VehiclesClientProps) {
   const [vehicles, setVehicles] = useState<VehicleDTO[]>(initialVehicles);
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -25,31 +23,51 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  const filtered = vehicles.filter(
-    (v) =>
-      v.registrationNumber.toLowerCase().includes(search.toLowerCase()) ||
-      v.vehicleType.toLowerCase().includes(search.toLowerCase()) ||
-      v.ownerOrDriver.toLowerCase().includes(search.toLowerCase())
-  );
+  const [editing, setEditing] = useState("");
+  const [removed, setRemoved] = useState(false);
+  /** Archive or restore a vehicle while keeping its fuel totals. */
+  async function toggle(v: VehicleDTO) {
+    if (v.isActive && !confirm("Remove this vehicle from use? History will be retained.")) return;
+    setIsPending(true);
+    const res = await changeVehicle(v.id, v.isActive ? "remove" : "restore");
+    setIsPending(false);
+    if (!res.ok) return setError(res.error);
+    setVehicles((rows) => rows.map((row) => (row.id === v.id ? { ...row, ...res.data } : row)));
+    setError(null);
+  }
+  const filtered = vehicles
+    .filter((v) => v.isActive !== removed)
+    .filter(
+      (v) =>
+        v.registrationNumber.toLowerCase().includes(search.toLowerCase()) ||
+        v.vehicleType.toLowerCase().includes(search.toLowerCase()) ||
+        v.ownerOrDriver.toLowerCase().includes(search.toLowerCase()),
+    );
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsPending(true);
 
-    const res = await createVehicleAction({
+    const input = {
       registrationNumber: regNo,
       vehicleType,
       ownerOrDriver: driver,
-    });
-
-    setIsPending(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    };
+    try {
+      if (editing) {
+        const result = await changeVehicle(editing, input);
+        if (!result.ok) return setError(result.error);
+        setVehicles((rows) => rows.map((v) => (v.id === editing ? { ...v, ...result.data } : v)));
+      } else {
+        const result = await createVehicleAction(input);
+        if (!result.ok) return setError(result.error);
+        setVehicles((rows) => [result.data, ...rows]);
+      }
+    } finally {
+      setIsPending(false);
     }
-
-    setVehicles([res.data, ...vehicles]);
+    setRemoved(false);
     setShowAddModal(false);
     setRegNo("");
     setDriver("");
@@ -67,18 +85,28 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setShowAddModal(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Register Vehicle</span>
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing("");
+              setRegNo("");
+              setDriver("");
+              setVehicleType("10-Wheeler Tipper");
+              setError(null);
+              setShowAddModal(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Register Vehicle</span>
+          </button>
+        )}
       </div>
+      <label className="text-sm">
+        <input type="checkbox" checked={removed} onChange={(e) => setRemoved(e.target.checked)} /> Show
+        removed vehicles
+      </label>
 
       {error && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
@@ -104,22 +132,15 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
           </div>
         ) : (
           filtered.map((v) => (
-            <div
-              key={v.id}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3"
-            >
+            <div key={v.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
                     <Truck className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      {v.registrationNumber}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {v.vehicleType}
-                    </div>
+                    <div className="text-sm font-bold text-slate-900">{v.registrationNumber}</div>
+                    <div className="text-[11px] text-slate-500">{v.vehicleType}</div>
                   </div>
                 </div>
                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
@@ -128,28 +149,39 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
               </div>
 
               <div className="text-xs text-slate-600">
-                Driver / Operator:{" "}
-                <span className="font-semibold text-slate-900">
-                  {v.ownerOrDriver}
-                </span>
+                Driver / Operator: <span className="font-semibold text-slate-900">{v.ownerOrDriver}</span>
               </div>
 
+              {canManage && (
+                <div className="flex gap-4 text-sm font-semibold">
+                  {v.isActive && (
+                    <button
+                      className="text-blue-700"
+                      onClick={() => {
+                        setEditing(v.id);
+                        setRegNo(v.registrationNumber);
+                        setVehicleType(v.vehicleType);
+                        setDriver(v.ownerOrDriver);
+                        setError(null);
+                        setShowAddModal(true);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  <button disabled={isPending} className="text-rose-700" onClick={() => toggle(v)}>
+                    {v.isActive ? "Delete" : "Restore"}
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
                 <div>
-                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
-                    Diesel Issued
-                  </div>
-                  <div className="font-bold text-slate-900">
-                    {formatNumber(v.totalFuelLitres)} L
-                  </div>
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">Diesel Issued</div>
+                  <div className="font-bold text-slate-900">{formatNumber(v.totalFuelLitres)} L</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
-                    Fuel Cost
-                  </div>
-                  <div className="font-bold text-amber-700">
-                    {formatCurrency(v.totalFuelCost)}
-                  </div>
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">Fuel Cost</div>
+                  <div className="font-bold text-amber-700">{formatCurrency(v.totalFuelCost)}</div>
                 </div>
               </div>
             </div>
@@ -164,12 +196,11 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 text-xs"
           >
             <h2 className="text-sm font-bold text-slate-900">
-              Register New Vehicle / Equipment
+              {editing ? "Edit vehicle" : "Register New Vehicle / Equipment"}
             </h2>
+            {error && <p role="alert">{error}</p>}
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Registration / Asset Number
-              </label>
+              <label className="block font-semibold text-slate-700 mb-1">Registration / Asset Number</label>
               <input
                 type="text"
                 required
@@ -180,9 +211,7 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Vehicle / Machinery Type
-              </label>
+              <label className="block font-semibold text-slate-700 mb-1">Vehicle / Machinery Type</label>
               <input
                 type="text"
                 required
@@ -192,9 +221,7 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Owner / Driver Name
-              </label>
+              <label className="block font-semibold text-slate-700 mb-1">Owner / Driver Name</label>
               <input
                 type="text"
                 required
@@ -217,7 +244,7 @@ export function VehiclesClient({ initialVehicles }: VehiclesClientProps) {
                 disabled={isPending}
                 className="rounded-lg bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                {isPending ? "Registering..." : "Save Vehicle"}
+                {isPending ? "Saving..." : "Save Vehicle"}
               </button>
             </div>
           </form>

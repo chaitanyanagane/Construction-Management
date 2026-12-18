@@ -27,6 +27,7 @@ describe("WhatsApp Integration Service", () => {
     expect(res?.url).toContain("https://wa.me/919822012345?text=");
     expect(res?.url).toContain("INV-2026-091");
     expect(res?.previewText).toContain("Patil Infrastructure");
+    expect(res?.previewText).not.toContain("Tax");
   });
 
   it("generates formatted rate card share text", () => {

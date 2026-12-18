@@ -53,7 +53,8 @@ export default async function Dispatch({
     }),
     prisma.dispatchTrip.count({ where }),
   ]);
-  const url = (n: number) => "/dispatch?" + new URLSearchParams({ page: String(n), vehicle: query.vehicle ?? "" });
+  const url = (n: number) =>
+    "/dispatch?" + new URLSearchParams({ page: String(n), vehicle: query.vehicle ?? "" });
   return (
     <AppShell orgName={s.orgName} userName={s.name} userRole={role}>
       <div className="space-y-5">
@@ -68,6 +69,16 @@ export default async function Dispatch({
             <label>
               Dispatch date
               <input required type="date" name="day" max={today} defaultValue={today} />
+            </label>
+            <label>
+              Vehicle source
+              <select name="vehicleSource" required defaultValue="">
+                <option value="" disabled>
+                  Select source
+                </option>
+                <option value="Self">Self vehicle</option>
+                <option value="Customer">Customer vehicle</option>
+              </select>
             </label>
             <label>
               Vehicle
@@ -119,6 +130,17 @@ export default async function Dispatch({
               <input name="quantity" type="number" step="0.01" min="0.01" required />
             </label>
             <label>
+              Unit rate (₹) · optional
+              <input
+                name="rate"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="99999999.99"
+                placeholder="Use billing rate if blank"
+              />
+            </label>
+            <label>
               Driver
               <input required name="driver" maxLength={180} />
             </label>
@@ -160,7 +182,8 @@ export default async function Dispatch({
                 <p className="text-slate-600">{t.destination}</p>
               </div>
               <div>
-                {t.registration}
+                {t.registration} {t.vehicleSource && " · " + t.vehicleSource}{" "}
+                {t.rate && " · ₹" + t.rate.toFixed(2) + "/" + t.unit}
                 <p>
                   {formatNumber(Number(t.quantity))} {t.unit} · {t.materialName}
                 </p>

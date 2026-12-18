@@ -49,6 +49,13 @@ export default async function Challan({ params }: { params: Promise<{ id: string
               Customer: t.customerName,
               Destination: t.destination,
               Vehicle: t.registration,
+              "Vehicle source": t.vehicleSource ?? "Unspecified",
+              ...(t.rate
+                ? {
+                    "Unit rate": "₹" + t.rate.toFixed(2) + " / " + t.unit,
+                    "Load value before tax": "₹" + t.rate.mul(t.quantity).toFixed(2),
+                  }
+                : {}),
               Driver: t.driver,
               Material: t.materialName,
               Quantity: formatNumber(Number(t.quantity)) + " " + t.unit,

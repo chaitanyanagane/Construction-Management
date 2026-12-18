@@ -24,7 +24,14 @@ export interface NewInvoiceClientProps {
   timezone?: string;
   initialCustomer?: string;
   changes: PriceChange[];
-  trip?: { id: string; number: string; quantity: number; materialId: string; registration: string };
+  trip?: {
+    rate: number | null;
+    id: string;
+    number: string;
+    quantity: number;
+    materialId: string;
+    registration: string;
+  };
   history: RateHistoryEntryDTO[];
   canOverride: boolean;
   customers: CustomerDTO[];
@@ -64,7 +71,7 @@ export function useNewInvoice({
 
   const firstMat = trip ? activeMaterials.find((m) => m.id === trip.materialId) : activeMaterials[0];
   const price = (id: string, day = invoiceDate, customer = customerId) =>
-    agreedRate(changes, customer, id, day) ?? rateOnDay(history, id, day, timezone);
+    trip?.rate ?? agreedRate(changes, customer, id, day) ?? rateOnDay(history, id, day, timezone);
   const blankLine = (mat: MaterialDTO): InvoiceFormItem => ({
     materialId: mat.id,
     description: mat.name,

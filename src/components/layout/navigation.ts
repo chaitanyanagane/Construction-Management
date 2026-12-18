@@ -1,6 +1,7 @@
 import { hasPermission, type Permission, type Role } from "@/lib/permissions";
 
 const permissions: Record<string, Permission> = {
+  "/production": "materials:read",
   "/dispatch": "dispatch:manage",
   "/closing": "reports:view_financial",
   "/tank": "diesel:read",

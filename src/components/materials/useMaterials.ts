@@ -9,6 +9,8 @@ import {
 } from "@/server/actions/materials";
 
 export interface MaterialsClientProps {
+  canManage: boolean;
+  owner: boolean;
   initialMaterials: MaterialDTO[];
 }
 
@@ -20,7 +22,7 @@ const PAGE_SIZE = 15;
 export function useMaterials({ initialMaterials }: MaterialsClientProps) {
   const [materials, setMaterials] = useState<MaterialDTO[]>(initialMaterials);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "DISABLED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "DISABLED">("ACTIVE");
   const [page, setPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -35,7 +37,8 @@ export function useMaterials({ initialMaterials }: MaterialsClientProps) {
 
   const filtered = materials.filter((m) => {
     const matchesSearch =
-      m.name.toLowerCase().includes(search.toLowerCase()) || m.code.toLowerCase().includes(search.toLowerCase());
+      m.name.toLowerCase().includes(search.toLowerCase()) ||
+      m.code.toLowerCase().includes(search.toLowerCase());
     const matchesStatus =
       statusFilter === "ALL" ||
       (statusFilter === "ACTIVE" && m.isActive) ||
@@ -78,6 +81,7 @@ export function useMaterials({ initialMaterials }: MaterialsClientProps) {
         code,
         unit,
         defaultTaxRate: taxRate,
+        initialRate: rate !== materials.find((m) => m.id === editingId)?.currentRate ? rate : undefined,
       });
       setIsPending(false);
       if (!result.ok) {
@@ -92,6 +96,7 @@ export function useMaterials({ initialMaterials }: MaterialsClientProps) {
                 name,
                 code: code.toUpperCase(),
                 unit,
+                currentRate: rate,
                 defaultTaxRate: taxRate,
               }
             : m,
@@ -127,6 +132,7 @@ export function useMaterials({ initialMaterials }: MaterialsClientProps) {
       setError(result.error);
       return;
     }
+    setPage(1);
     setMaterials(materials.map((m) => (m.id === id ? { ...m, isActive: result.data.isActive } : m)));
   };
 

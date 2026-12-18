@@ -1,12 +1,22 @@
 import type { InvoiceDetailDTO } from "@/server/actions/invoices";
 import type { InvoicePreviewData } from "@/components/invoices/InvoicePreviewModal";
 
+/** Remove the plant suffix only in printed and downloadable invoices. */
+export function invoiceName(name: string) {
+  return name.replace(/\s*(?:&|and|\+)\s*(?:e?m)[\s-]*sand\s+plant\s*$/i, "");
+}
+
+/** Preserve GST classification while using a neutral heading for other bills. */
+export function invoiceTitle(type: InvoiceDetailDTO["invoiceType"]) {
+  return type === "TAX_INVOICE" ? "Tax Invoice" : "Invoice";
+}
+
 /** Share one invoice document across all preview and download entry points. */
 export function detailToPreview(inv: InvoiceDetailDTO): InvoicePreviewData {
   return {
-    businessName: inv.organization.name,
+    businessName: invoiceName(inv.organization.name),
     logo: inv.organization.logoUrl,
-    title: inv.invoiceType === "TAX_INVOICE" ? "Tax Invoice" : "Non-GST Bill",
+    title: invoiceTitle(inv.invoiceType),
     businessAddress: inv.organization.address || "",
     businessGSTIN: inv.supplierGstinSnapshot || inv.organization.gstin || "",
     businessPhone: inv.organization.phone || "",

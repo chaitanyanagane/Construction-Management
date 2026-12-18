@@ -32,7 +32,7 @@ export default async function DieselPage({ searchParams }: LedgerPageProps) {
           total={dieselRes.data.total}
           initialEntries={dieselRes.data.entries}
           initialSummary={dieselRes.data.summary}
-          vehicles={vehiclesRes.ok ? vehiclesRes.data : []}
+          vehicles={vehiclesRes.ok ? vehiclesRes.data.filter((v) => v.isActive) : []}
           defaultRatePerLitre={session.dieselRate ?? 0}
         />
       )}

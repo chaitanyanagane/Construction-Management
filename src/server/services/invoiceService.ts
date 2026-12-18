@@ -117,13 +117,26 @@ export async function createInvoiceTransactional(
     const materialMap = new Map(materials.map((m) => [m.id, m]));
     const canOverrideRates = hasPermission(actor.role, "rates:update");
 
+    const delivery = input.tripId
+      ? await tx.dispatchTrip.findFirst({
+          where: {
+            id: input.tripId,
+            organizationId: actor.organizationId,
+            status: "Delivered",
+            invoiceId: null,
+          },
+          select: { rate: true },
+        })
+      : null;
     const resolvedLines = input.items.map((line) => {
       const material = line.materialId ? materialMap.get(line.materialId) : undefined;
       if (line.materialId && !material) {
         throw new ServiceError("NOT_FOUND", "Referenced material was not found.");
       }
 
-      const activeDbRate = decimalToNumber(material?.prices?.[0]?.rate ?? material?.rates[0]?.rate ?? 0);
+      const activeDbRate = decimalToNumber(
+        delivery?.rate ?? material?.prices?.[0]?.rate ?? material?.rates[0]?.rate ?? 0,
+      );
 
       if (material && activeDbRate <= 0) throw new ServiceError("VALIDATION", "No rate for this date.");
       if (line.expectedRate !== undefined && line.expectedRate !== activeDbRate) {
@@ -146,8 +159,14 @@ export async function createInvoiceTransactional(
 
       const descriptionSnapshot = line.description?.trim() || material?.name || "Aggregate Supply";
       const unit = line.unit?.trim() || material?.unit || "Brass";
+      if (material && unit !== material.unit)
+        throw new ServiceError("CONFLICT", "Material unit changed. Refresh the invoice.");
       const taxRate =
-        typeof line.taxRate === "number" ? line.taxRate : material ? decimalToNumber(material.defaultTaxRate) : 5;
+        typeof line.taxRate === "number"
+          ? line.taxRate
+          : material
+            ? decimalToNumber(material.defaultTaxRate)
+            : 5;
 
       return {
         materialId: material?.id ?? null,

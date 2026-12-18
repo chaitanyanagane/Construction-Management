@@ -1,4 +1,6 @@
 "use server";
+import { ServiceError } from "../services/types";
+import { reviseRate } from "../services/rateService";
 import { effectiveAt } from "@/lib/formatting/rates";
 
 import { revalidatePath } from "next/cache";
@@ -162,10 +164,7 @@ export async function updateMaterialAction(
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const session = await requirePermission("materials:update");
-    const parsed = materialSchema
-      .omit({ initialRate: true })
-      .extend({ isActive: materialSchema.shape.name.optional() })
-      .safeParse(input);
+    const parsed = materialSchema.partial({ initialRate: true }).safeParse(input);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid material input.");
     }
@@ -177,17 +176,37 @@ export async function updateMaterialAction(
       return actionErr("Material not found.");
     }
 
-    await prisma.material.update({
-      where: { id: existing.id },
-      data: {
-        name: parsed.data.name,
-        code: parsed.data.code.toUpperCase(),
-        unit: parsed.data.unit,
-        description: parsed.data.description || null,
-        defaultTaxRate: parsed.data.defaultTaxRate,
+    await prisma.$transaction(
+      async (tx) => {
+        if (existing.unit !== parsed.data.unit) {
+          const used = await tx.material.count({
+            where: {
+              id: existing.id,
+              OR: [{ trips: { some: {} } }, { invoiceItems: { some: {} } }, { movements: { some: {} } }],
+            },
+          });
+          if (used)
+            throw new ServiceError("VALIDATION", "Cannot change the unit of a material with activity.");
+        }
+        if (parsed.data.initialRate)
+          await reviseRate(
+            tx,
+            { ...session, userId: session.id },
+            { materialId, rate: parsed.data.initialRate, effectiveFrom: new Date() },
+          );
+        await tx.material.update({
+          where: { id: existing.id },
+          data: {
+            name: parsed.data.name,
+            code: parsed.data.code.toUpperCase(),
+            unit: parsed.data.unit,
+            description: parsed.data.description ?? existing.description,
+            defaultTaxRate: parsed.data.defaultTaxRate,
+          },
+        });
       },
-    });
-
+      { isolationLevel: "Serializable" },
+    );
     await logAuditEvent({
       organizationId: session.organizationId,
       userId: session.id,

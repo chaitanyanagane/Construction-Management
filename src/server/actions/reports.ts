@@ -1,4 +1,5 @@
 "use server";
+import { reportPeriod } from "@/lib/formatting/period";
 import { ageBalances } from "@/lib/formatting/reports";
 import { getDayBoundsInTimezone } from "@/lib/formatting/timezone";
 
@@ -27,6 +28,7 @@ export interface CustomerDueSummary {
 }
 
 export interface ReportsSnapshotDTO {
+  periodLabel: string;
   asOf: string;
   salesByMaterial: MaterialSalesSummary[];
   customerDues: CustomerDueSummary[];
@@ -36,15 +38,20 @@ export interface ReportsSnapshotDTO {
 /**
  * Generates live material sales and customer aging analytics scoped to the organization.
  */
-export async function getReportsSnapshotAction(): Promise<ActionResult<ReportsSnapshotDTO>> {
+export async function getReportsSnapshotAction(
+  period = "all",
+  date?: string,
+): Promise<ActionResult<ReportsSnapshotDTO>> {
   try {
     const session = await requirePermission("reports:view_sales");
 
     const asOf = getDayBoundsInTimezone(session.timezone).dateLabel;
+    const { range, label } = reportPeriod(period, date || asOf, session.timezone);
     const [invoices, customers, expenses] = await Promise.all([
       prisma.invoice.findMany({
         where: {
           organizationId: session.organizationId,
+          invoiceDate: range,
           status: { notIn: ["DRAFT", "CANCELLED"] },
         },
         include: { items: true },
@@ -53,13 +60,13 @@ export async function getReportsSnapshotAction(): Promise<ActionResult<ReportsSn
         where: { organizationId: session.organizationId },
         include: {
           invoices: {
-            where: { status: { notIn: ["DRAFT", "CANCELLED"] } },
+            where: { invoiceDate: range, status: { notIn: ["DRAFT", "CANCELLED"] } },
             select: { invoiceDate: true, total: true, paidAmount: true, balanceDue: true },
           },
         },
       }),
       prisma.expense.findMany({
-        where: { organizationId: session.organizationId },
+        where: { organizationId: session.organizationId, date: range },
         select: { amount: true },
       }),
     ]);
@@ -75,7 +82,7 @@ export async function getReportsSnapshotAction(): Promise<ActionResult<ReportsSn
           taxableRevenue: 0,
           gstAmount: 0,
         };
-        existing.quantity = roundCurrency(existing.quantity + decimalToNumber(item.quantity));
+        existing.quantity = Number((existing.quantity + decimalToNumber(item.quantity)).toFixed(3));
         existing.taxableRevenue = roundCurrency(existing.taxableRevenue + decimalToNumber(item.taxableValue));
         existing.gstAmount = roundCurrency(existing.gstAmount + decimalToNumber(item.taxAmount));
         materialMap.set(key, existing);
@@ -105,6 +112,7 @@ export async function getReportsSnapshotAction(): Promise<ActionResult<ReportsSn
     const totalExpense = roundCurrency(expenses.reduce((s, e) => s + decimalToNumber(e.amount), 0));
 
     return actionOk({
+      periodLabel: label,
       asOf,
       salesByMaterial: Array.from(materialMap.values()).sort((a, b) => b.taxableRevenue - a.taxableRevenue),
       customerDues,

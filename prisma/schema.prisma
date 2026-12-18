@@ -136,6 +136,7 @@ model Customer {
 }
 
 model Material {
+  movements StockMovement[]
   prices ContractPrice[]
   trips DispatchTrip[]
   id             String         @id @default(uuid())
@@ -392,6 +393,8 @@ model ContractPrice {
 }
 
 model DispatchTrip {
+  vehicleSource String?
+  rate Decimal? @db.Decimal(10,2)
   id String @id @default(uuid())
   organizationId String
   customerId String
@@ -432,4 +435,19 @@ model AccountSecurity {
   verifyExpires DateTime?
 
   @@map("account_security")
+}
+
+model StockMovement {
+  id String @id @default(uuid())
+  materialId String
+  material Material @relation(fields:[materialId], references:[id], onDelete: Restrict)
+  kind String
+  day String
+  quantity Decimal @db.Decimal(12,3)
+  note String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([materialId,day])
+  @@map("stock_movements")
 }

@@ -40,6 +40,7 @@ export default async function NewInvoicePage({
             quantity: true,
             customerId: true,
             registration: true,
+            rate: true,
           },
         })
       : null;
@@ -74,7 +75,11 @@ export default async function NewInvoicePage({
       {!errorRes && (
         <NewInvoiceClient
           initialCustomer={trip?.customerId ?? customer}
-          trip={trip ? { ...trip, quantity: Number(trip.quantity) } : undefined}
+          trip={
+            trip
+              ? { ...trip, rate: trip.rate ? Number(trip.rate) : null, quantity: Number(trip.quantity) }
+              : undefined
+          }
           changes={changes.map((c) => ({ ...c, rate: c.rate === null ? null : Number(c.rate) }))}
           timezone={session.timezone}
           history={ratesRes.ok ? ratesRes.data.history : []}

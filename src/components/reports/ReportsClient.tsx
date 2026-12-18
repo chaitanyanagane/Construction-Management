@@ -42,7 +42,7 @@ export function ReportsClient({ snapshot }: ReportsClientProps) {
           ...customerDues.map((c) => [c.customer, c.phone, c.totalBilled, c.collected, c.due, ...c.aging]),
         ];
     const csv = "\uFEFF" + rows.map(csvRow).join("");
-    const filename = (sales ? "sales_" : "aging_") + snapshot.asOf + ".csv";
+    const filename = (sales ? "sales_" : "aging_") + snapshot.periodLabel + ".csv";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -54,6 +54,9 @@ export function ReportsClient({ snapshot }: ReportsClientProps) {
 
   return (
     <div className="space-y-6">
+      <p className="text-sm font-medium">
+        Period · {snapshot.periodLabel} · Balances for these invoices as of {snapshot.asOf}
+      </p>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-5 print:hidden">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
