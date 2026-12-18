@@ -1,0 +1,435 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  ACCOUNTANT
+  OPERATOR
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  PARTIAL
+  CANCELLED
+}
+
+enum InvoiceType {
+  TAX_INVOICE
+  NON_GST_BILL
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+enum DieselEntryType {
+  FUEL_PURCHASE
+  FUEL_ISSUED_VEHICLE
+  FUEL_ISSUED_PLANT
+}
+
+model Organization {
+  counts DailyCount[]
+  prices ContractPrice[]
+  trips DispatchTrip[]
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?
+  address     String
+  phone       String
+  email       String
+  gstin       String
+  stateCode   String   @default("27")
+  currency          String   @default("INR")
+  timezone          String   @default("Asia/Kolkata")
+  invoicePrefix     String   @default("INV")
+  defaultDieselRate Decimal  @default(90.00) @db.Decimal(8, 2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  memberships       Membership[]
+  customers         Customer[]
+  materials         Material[]
+  materialRates     MaterialRate[]
+  invoices          Invoice[]
+  invoiceSequences  InvoiceSequence[]
+  payments          Payment[]
+  vehicles          Vehicle[]
+  dieselEntries     DieselEntry[]
+  expenses          Expense[]
+  auditLogs         AuditLog[]
+
+  @@map("organizations")
+}
+
+model User {
+  security AccountSecurity?
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships  Membership[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Membership {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  role           Role         @default(OPERATOR)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Customer {
+  prices ContractPrice[]
+  trips DispatchTrip[]
+  id              String       @id @default(uuid())
+  organizationId  String
+  name            String
+  phone           String
+  email           String?
+  gstin           String?
+  billingAddress  String
+  shippingAddress String?
+  stateCode       String       @default("27")
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoices        Invoice[]
+
+  @@index([organizationId, name])
+  @@index([organizationId, phone])
+  @@map("customers")
+}
+
+model Material {
+  prices ContractPrice[]
+  trips DispatchTrip[]
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  code           String
+  unit           String         @default("Brass")
+  description    String?
+  imageUrl       String?
+  defaultTaxRate Decimal        @default(5.00) @db.Decimal(5, 2)
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rates          MaterialRate[]
+  invoiceItems   InvoiceItem[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, isActive])
+  @@map("materials")
+}
+
+model MaterialRate {
+  id             String       @id @default(uuid())
+  organizationId String
+  materialId     String
+  rate           Decimal      @db.Decimal(10, 2)
+  effectiveFrom  DateTime
+  effectiveTo    DateTime?
+  createdBy      String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  material       Material     @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, materialId])
+  @@index([effectiveFrom, effectiveTo])
+  @@map("material_rates")
+}
+
+model InvoiceSequence {
+  id             String       @id @default(uuid())
+  organizationId String
+  prefix         String       @default("INV")
+  fiscalYear     String
+  currentNumber  Int          @default(0)
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, prefix, fiscalYear])
+  @@map("invoice_sequences")
+}
+
+model Invoice {
+  trip DispatchTrip?
+  id                    String        @id @default(uuid())
+  organizationId        String
+  invoiceNumber         String
+  customerId            String
+  invoiceDate           DateTime
+  status                InvoiceStatus @default(ISSUED)
+  invoiceType           InvoiceType   @default(TAX_INVOICE)
+  placeOfSupply         String        @default("27 - Maharashtra")
+  supplierGstinSnapshot String
+  customerGstinSnapshot String?
+  subtotal              Decimal       @db.Decimal(12, 2)
+  discountTotal         Decimal       @default(0.00) @db.Decimal(12, 2)
+  taxableValue          Decimal       @db.Decimal(12, 2)
+  cgst                  Decimal       @default(0.00) @db.Decimal(12, 2)
+  sgst                  Decimal       @default(0.00) @db.Decimal(12, 2)
+  igst                  Decimal       @default(0.00) @db.Decimal(12, 2)
+  roundOff              Decimal       @default(0.00) @db.Decimal(6, 2)
+  total                 Decimal       @db.Decimal(12, 2)
+  paidAmount            Decimal       @default(0.00) @db.Decimal(12, 2)
+  balanceDue            Decimal       @db.Decimal(12, 2)
+  notes                 String?
+  idempotencyKey        String?
+  createdBy             String
+  issuedAt              DateTime      @default(now())
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  organization          Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer              Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items                 InvoiceItem[]
+  payments              Payment[]
+
+  @@unique([organizationId, invoiceNumber])
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, customerId])
+  @@index([organizationId, invoiceDate])
+  @@index([organizationId, status])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id                  String    @id @default(uuid())
+  invoiceId           String
+  materialId          String?
+  descriptionSnapshot String
+  quantity            Decimal   @db.Decimal(10, 3)
+  unit                String    @default("Brass")
+  rateSnapshot        Decimal   @db.Decimal(10, 2)
+  discount            Decimal   @default(0.00) @db.Decimal(10, 2)
+  taxRate             Decimal   @default(5.00) @db.Decimal(5, 2)
+  taxableValue        Decimal   @db.Decimal(12, 2)
+  taxAmount           Decimal   @db.Decimal(12, 2)
+  lineTotal           Decimal   @db.Decimal(12, 2)
+
+  invoice             Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  material            Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  organizationId  String
+  invoiceId       String
+  amount          Decimal       @db.Decimal(12, 2)
+  method          PaymentMethod @default(CASH)
+  referenceNumber String?
+  paidAt          DateTime      @default(now())
+  receivedBy      String
+  notes           String?
+  isReversed      Boolean       @default(false)
+  reversalReason  String?
+  reversedAt      DateTime?
+  reversedBy      String?
+  idempotencyKey  String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice         Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, paidAt])
+  @@map("payments")
+}
+
+model Vehicle {
+  trips DispatchTrip[]
+  id                 String        @id @default(uuid())
+  organizationId     String
+  registrationNumber String
+  vehicleType        String
+  ownerOrDriver      String
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dieselEntries      DieselEntry[]
+
+  @@unique([organizationId, registrationNumber])
+  @@index([organizationId, isActive])
+  @@map("vehicles")
+}
+
+model DieselEntry {
+  id             String          @id @default(uuid())
+  organizationId String
+  vehicleId      String?
+  date           DateTime
+  litres         Decimal         @db.Decimal(10, 2)
+  ratePerLitre   Decimal         @db.Decimal(8, 2)
+  totalCost      Decimal         @db.Decimal(12, 2)
+  entryType      DieselEntryType @default(FUEL_ISSUED_VEHICLE)
+  odometer       Int?
+  notes          String?
+  createdBy      String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, date])
+  @@index([organizationId, entryType])
+  @@map("diesel_entries")
+}
+
+model Expense {
+  id             String        @id @default(uuid())
+  organizationId String
+  date           DateTime
+  category       String
+  amount         Decimal       @db.Decimal(12, 2)
+  paymentMethod  PaymentMethod @default(CASH)
+  reference      String?
+  notes          String?
+  createdBy      String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, date])
+  @@index([organizationId, category])
+  @@map("expenses")
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  action         String
+  entityType     String
+  entityId       String
+  metadata       String?
+  timestamp      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, entityType, entityId])
+  @@index([organizationId, timestamp])
+  @@map("audit_logs")
+}
+
+model DailyCount {
+  id String @id @default(uuid())
+  organizationId String
+  day String
+  kind String
+  measured Decimal @db.Decimal(14,2)
+  opening Decimal? @db.Decimal(14,2)
+  notes String
+  createdBy String
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields:[organizationId],references:[id])
+  @@index([organizationId,kind,day,createdAt])
+  @@map("daily_counts")
+}
+
+model ContractPrice {
+  id String @id @default(uuid())
+  organizationId String
+  customerId String
+  materialId String
+  day String
+  rate Decimal? @db.Decimal(10,2)
+  createdBy String
+  organization Organization @relation(fields:[organizationId],references:[id])
+  customer Customer @relation(fields:[customerId],references:[id])
+  material Material @relation(fields:[materialId],references:[id])
+  @@unique([organizationId,customerId,materialId,day])
+  @@map("contract_prices")
+}
+
+model DispatchTrip {
+  id String @id @default(uuid())
+  organizationId String
+  customerId String
+  materialId String
+  vehicleId String
+  invoiceId String? @unique
+  number String
+  day String
+  destination String
+  driver String
+  registration String
+  customerName String
+  materialName String
+  quantity Decimal @db.Decimal(12,2)
+  unit String
+  status String @default("Dispatched")
+  createdBy String
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  organization Organization @relation(fields:[organizationId],references:[id])
+  customer Customer @relation(fields:[customerId],references:[id])
+  material Material @relation(fields:[materialId],references:[id])
+  vehicle Vehicle @relation(fields:[vehicleId],references:[id])
+  invoice Invoice? @relation(fields:[invoiceId],references:[id])
+  @@unique([organizationId,number])
+  @@index([organizationId,day])
+  @@map("dispatch_trips")
+}
+
+model AccountSecurity {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifiedEmail String?
+  verifiedAt    DateTime?
+  resetDigest   String?   @unique(map: "account_security_resetDigest_key")
+  resetExpires  DateTime?
+  verifyDigest  String?   @unique(map: "account_security_verifyDigest_key")
+  verifyExpires DateTime?
+
+  @@map("account_security")
+}
